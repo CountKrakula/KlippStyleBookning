@@ -39,10 +39,35 @@ namespace Klipp_Style.Endpoints
                 return Results.Ok(bookings);
             });
 
-            // Oklart på hur man genomför det här
+            
             app.MapPost("/bookDTO", async (KlippStyleDb context, CreateBookingDto booking) =>
             {
-               
+                // Find a customer first, from the database, identified by their phonenumber instead of name 
+                
+                var customer = await context.Customers.FirstOrDefaultAsync(c => c.PhoneNumber == booking.CustomerPhoneNumber);
+
+               if (customer == null)
+                {
+                    Customer newCustomer = new Customer { Name = booking.CustomerName, PhoneNumber = booking.CustomerPhoneNumber };
+                    context.Customers.Add(newCustomer);
+                    customer = newCustomer; 
+                }
+
+               var hairDresser = await context.Hairdressers.FirstOrDefaultAsync(h => h.Name == booking.HairDresserName);
+
+                if (hairDresser == null)
+                {
+                    return Results.NotFound($"No hairdresser by that name, {booking.HairDresserName} exists.");
+                }
+
+                Booking newBooking = new Booking { BookingDateTime = booking.BookingDateTime, Customer = customer, Hairdresser = hairDresser };
+
+                context.Bookings.Add(newBooking);
+
+                await context.SaveChangesAsync();
+
+                return Results.Created($"/bookDTO/{newBooking.Id}", newBooking);
+
             });
 
             app.MapPost("/book", async (KlippStyleDb context, Booking booking) =>
